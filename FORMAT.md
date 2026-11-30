@@ -81,7 +81,7 @@ A pack covers one topic: 4 to 12 concepts, at least 4 verified items per concept
 - `summary` is one sentence, at most 300 characters.
 - `requires` lists what the concept builds on: an ID in the same subject, or a ref (`chemistry/covalent-bond`) in another. No cycles. Keep it to direct prerequisites, at most 6.
 - `elements` are the 2 to 8 specific things to master inside the concept. An element's `id` is unique in its concept.
-- `explain` is what a student who has never met the concept reads first: 50 to 110 words of plain text, no Markdown, written to be read on a phone in one look. `artifact` names an artifact in the pack to show with it.
+- `explain` is what a student who has never met the concept reads first: 50 to 110 words of plain text, no Markdown, written to be read on a phone in one look. 50 to 110 is the target; the validator accepts 40 to 130. `artifact` names an artifact in the pack to show with it.
 - `misconceptions` is optional: the wrong ideas students bring to the concept. See Misconceptions, below.
 
 ### Items
