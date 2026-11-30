@@ -137,6 +137,29 @@ test("grading again with the same answers changes nothing", () => {
   assert.equal(readFileSync(cellsFile(root), "utf8"), text);
 });
 
+test("grading a verified item again keeps how often its mistakes were checked, and a changed verdict drops it", () => {
+  const root = fixtureRoot();
+  const right = rightAnswers(root);
+  const id = "testing.cells.draft-choice";
+  grade(readAnswers(answerFiles({ a: right, b: right })), { root, date: DATE });
+  editPack(root, (data) => { data.items.find((item) => item.id === id).verification.diagnosed = 1; });
+  // The same verdict on a later day: the date moves, the checks stay, and the build still ships the mistakes.
+  const later = grade(readAnswers(answerFiles({ a: right, b: right })), { root, date: "2026-11-20" });
+  assert.deepEqual(verificationOf(root, id), { status: "verified", method: "blind-solve", solvers: 2, agreed: 2, at: "2026-11-20", diagnosed: 1 });
+  assert.equal(later.changed.length, 1);
+  // The same run again changes nothing, diagnosed included.
+  assert.deepEqual(grade(readAnswers(answerFiles({ a: right, b: right })), { root, date: "2026-11-20" }).changed, []);
+  // A solver who now disagrees leaves a draft, and what was checked no longer holds.
+  const wrong = { ...right, [id]: { answer: blindKey(readPack(root).items.find((item) => item.id === id), readPack(root)) === 0 ? 1 : 0 } };
+  grade(readAnswers(answerFiles({ a: right, b: wrong })), { root, date: "2026-11-21" });
+  assert.equal(verificationOf(root, id).status, "draft");
+  assert.ok(!("diagnosed" in verificationOf(root, id)));
+  // A draft that was never verified takes no diagnosed with it when it becomes verified.
+  editPack(root, (data) => { data.items.find((item) => item.id === id).verification.diagnosed = 2; });
+  grade(readAnswers(answerFiles({ a: right, b: right })), { root, date: "2026-11-22" });
+  assert.deepEqual(verificationOf(root, id), { status: "verified", method: "blind-solve", solvers: 2, agreed: 2, at: "2026-11-22" });
+});
+
 test("a pack nobody answered isn't touched, and unknown items are named", () => {
   const root = fixtureRoot();
   const drafts = join(root, "subjects", "testing", "drafts", "pack.json");

@@ -146,7 +146,12 @@ export function grade(answers, { root = bankRoot, date, verdicts = {}, minSolver
         continue;
       }
       const verdict = verdicts[item.id] ?? null;
-      const result = settle(item, data, responses, { date, verdict });
+      const settled = settle(item, data, responses, { date, verdict });
+      // How often the item's mistakes were checked stays with an item that was verified and still is: the build ships
+      // `mistakes` only while it is at least 1. An item that fell to draft or was verified again from draft has had its
+      // text changed or is new to its key, so what was checked no longer holds.
+      const kept = item.verification?.status === "verified" && settled?.status === "verified" ? item.verification.diagnosed : undefined;
+      const result = kept >= 1 ? { ...settled, diagnosed: kept } : settled;
       if (!result) {
         row.review++;
         review.push({ id: item.id, pack: data.id, prompt: item.prompt, key: item.answer, answers: responses.map((response) => ({ solver: response.solver, answer: response.answer, ...(response.note ? { note: response.note } : {}) })) });
