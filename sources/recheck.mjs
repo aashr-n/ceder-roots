@@ -13,7 +13,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USER_AGENT = "ceder-root-licence-check/0.1";
+const USER_AGENT = "ceder-roots-licence-check/0.1";
 const GAP_MS = 2000;
 const OTHER_GAP_MS = 500;
 

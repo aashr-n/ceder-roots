@@ -41,7 +41,7 @@ node tools/blind.mjs subjects/biology/dna-replication --out .work/blind/biology.
 node tools/blind.mjs subjects/biology/dna-replication --out .work/blind/biology.dna-replication-r0-b.json
 ```
 
-Only draft items are exported; `--all` adds verified items, to check them again. Each item goes by a blind ID (`q-` and 12 hex digits) instead of its real one, and keeps only its prompt and what's needed to answer: a choice item's choices, an order item's steps shuffled, a label item's picture rendered beside the file with its hotspots as lettered spots in shuffled order. The shuffles come from a hash of each item's ID, so the grader redoes them and no key file is kept.
+Only draft items are exported; `--all` adds verified items, to check them again. Each item goes by a blind ID (`q-` and 12 hex digits, a hash of its real ID and of what the solver is shown) instead of its real one, so answers to a question that was edited since are reported as matching no item and it has to be exported and solved again. It keeps only its prompt and what's needed to answer: a choice item's choices, an order item's steps shuffled, a label item's picture rendered beside the file with its hotspots as lettered spots in shuffled order. The shuffles come from a hash of each item's ID, so the grader redoes them and no key file is kept.
 
 ## 3. Solve, with two or more solvers
 

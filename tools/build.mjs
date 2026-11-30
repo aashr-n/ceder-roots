@@ -14,13 +14,13 @@
 // asset is named by its own hash. Diagrams are rendered from SVG here, with their text set in the fonts in tools/fonts/
 // (render.mjs), so a picture is the same on every machine.
 
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderSvg } from "./render.mjs";
 import { buildLibrary, buildSourcesIndex } from "./library.mjs";
 import { buildRoutes } from "./routes.mjs";
+import { json, sha256 } from "./util.mjs";
 import { bankRoot, checkBank, loadBank, ships } from "./validate.mjs";
 
 export const FORMAT_VERSION = 1;
@@ -32,8 +32,6 @@ export const INDEX_FILE = "bank-index.json";
  */
 export const BUILT_FILE = /^(bank-index\.json|bankpack-.+\.json|bankasset-[0-9a-f]{16}\.[a-z0-9]+|library-index\.json|libraryasset-[0-9a-f]{16}\.[a-z0-9]+|sources-index\.json|routes-index\.json)$/;
 
-const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const json = (value) => Buffer.from(JSON.stringify(value, null, 2) + "\n");
 
 /** The object with only these keys, in this order, leaving out those that aren't set. */
 function pick(object, keys) {

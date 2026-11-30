@@ -26,7 +26,7 @@ Only `tools/grade.mjs` marks a question verified. Never write `verified` by hand
 
 ## Asking for a subject
 
-Anyone can ask for a subject the bank doesn't have with the issue form "Request a subject" (`.github/ISSUE_TEMPLATE/subject-request.yml`): https://github.com/aashr-n/ceder-root/issues/new?template=subject-request.yml. It asks only for a subject's name, a level, and optional links to open syllabi, and says the issue is public. An app may open that address, with the template chosen, so a student can type the name themselves. Nothing from a student's course goes in it, and an app never fills it in from one.
+Anyone can ask for a subject the bank doesn't have with the issue form "Request a subject" (`.github/ISSUE_TEMPLATE/subject-request.yml`): https://github.com/aashr-n/ceder-roots/issues/new?template=subject-request.yml. It asks only for a subject's name, a level, and optional links to open syllabi, and says the issue is public. An app may open that address, with the template chosen, so a student can type the name themselves. Nothing from a student's course goes in it, and an app never fills it in from one.
 
 To turn a request into a subject, a maintainer:
 

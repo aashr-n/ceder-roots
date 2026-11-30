@@ -118,9 +118,18 @@ const sameVerification = (left, right) => JSON.stringify(left) === JSON.stringif
 export function grade(answers, { root = bankRoot, date, verdicts = {}, minSolvers = 2, write = true } = {}) {
   const bank = loadBank(root);
   if (bank.problems.length) throw new Error(bank.problems.join("\n"));
-  // Solvers answer by blind ID; a real item ID is taken too.
+  // Solvers answer by blind ID; a real item ID is taken too. A blind ID made before the item's question was edited is
+  // no longer any item's, so those answers fall to `unknown` and the item has to be exported and solved again.
   const realIds = new Map();
-  for (const pack of bank.packs) for (const item of Array.isArray(pack.data.items) ? pack.data.items : []) if (typeof item?.id === "string") realIds.set(blindId(item.id), item.id);
+  const subjectNames = new Map(bank.subjects.map((subject) => [subject.folder, subject.data?.name]));
+  for (const pack of bank.packs) {
+    for (const item of Array.isArray(pack.data.items) ? pack.data.items : []) {
+      if (typeof item?.id !== "string") continue;
+      try {
+        realIds.set(blindId(item, pack, subjectNames.get(pack.subjectFolder) ?? pack.subjectFolder), item.id);
+      } catch { /* an item too broken to show a solver can't have been answered; validate reports it */ }
+    }
+  }
   for (const solver of answers) solver.answers = new Map([...solver.answers].map(([id, answer]) => [realIds.get(id) ?? id, answer]));
   const answered = new Set(answers.flatMap((solver) => [...solver.answers.keys()]));
   const known = new Set();
@@ -146,7 +155,12 @@ export function grade(answers, { root = bankRoot, date, verdicts = {}, minSolver
         continue;
       }
       const verdict = verdicts[item.id] ?? null;
-      const result = settle(item, data, responses, { date, verdict });
+      const settled = settle(item, data, responses, { date, verdict });
+      // How often the item's mistakes were checked stays with an item that was verified and still is: the build ships
+      // `mistakes` only while it is at least 1. An item that fell to draft or was verified again from draft has had its
+      // text changed or is new to its key, so what was checked no longer holds.
+      const kept = item.verification?.status === "verified" && settled?.status === "verified" ? item.verification.diagnosed : undefined;
+      const result = kept >= 1 ? { ...settled, diagnosed: kept } : settled;
       if (!result) {
         row.review++;
         review.push({ id: item.id, pack: data.id, prompt: item.prompt, key: item.answer, answers: responses.map((response) => ({ solver: response.solver, answer: response.answer, ...(response.note ? { note: response.note } : {}) })) });
@@ -226,8 +240,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   console.log(format(header));
   for (const line of lines) console.log(format(line));
   // A solver who answered a different pack's file, or used real IDs from memory, would otherwise fill the screen.
-  for (const id of result.unknown.slice(0, 5)) console.log(`warning: no pack has item “${id}”`);
-  if (result.unknown.length > 5) console.log(`warning: ${result.unknown.length - 5} more answers match no item; check the answers file is for this pack and uses the blind IDs (q-…) from its question file`);
+  for (const id of result.unknown.slice(0, 5)) console.log(`warning: no pack has item “${id}”, or its question was edited since it was exported`);
+  if (result.unknown.length > 5) console.log(`warning: ${result.unknown.length - 5} more answers match no item; check the answers file is for this pack and uses the blind IDs (q-…) from its question file, and that no question was edited since it was exported`);
   if (!result.rows.length) console.log("nothing graded: no answer matches an item in the bank");
   for (const file of result.changed) console.log(`updated ${file}`);
 

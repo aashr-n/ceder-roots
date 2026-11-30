@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { blindId, blindKey, exportBlind, permutation } from "./blind.mjs";
+import { blindKey, exportBlind, permutation } from "./blind.mjs";
 import { pngSize } from "./build.mjs";
-import { fixtureRoot, readPack, toolsDir } from "./fixtures/fixture.mjs";
+import { blindIdOf, editPack, fixtureRoot, readPack, toolsDir } from "./fixtures/fixture.mjs";
 
 const outFile = () => join(mkdtempSync(join(tmpdir(), "bank-blind-")), "blind", "questions.json");
 const exported = (root, paths, options = {}) => {
@@ -18,17 +18,17 @@ const exported = (root, paths, options = {}) => {
 test("exports only draft items, and with --all verified ones too, never rejected", () => {
   const root = fixtureRoot();
   const drafts = exported(root, [join(root, "subjects", "testing")]).data.items.map((item) => item.id);
-  assert.deepEqual(drafts, ["testing.cells.draft-choice", "testing.cells.draft-recall", "testing.cells.draft-order", "testing.cells.draft-label", "testing.drafts.tissue-made-of"].map(blindId));
+  assert.deepEqual(drafts, ["testing.cells.draft-choice", "testing.cells.draft-recall", "testing.cells.draft-order", "testing.cells.draft-label", "testing.drafts.tissue-made-of"].map((id) => blindIdOf(root, id)));
   const all = exported(root, [join(root, "subjects", "testing")], { all: true }).data.items.map((item) => item.id);
   assert.equal(all.length, 9);
-  assert.ok(!all.includes(blindId("testing.cells.old-question")));
+  assert.ok(!all.includes(blindIdOf(root, "testing.cells.old-question")));
 });
 
 test("takes pack folders relative to the bank's root, and several at once without repeats", () => {
   const root = fixtureRoot();
   const { data } = exported(root, ["subjects/testing/drafts", "subjects/testing/drafts", "subjects/testing/cells"]);
   assert.equal(data.items.length, 5);
-  assert.equal(data.items[0].id, blindId("testing.drafts.tissue-made-of"));
+  assert.equal(data.items[0].id, blindIdOf(root, "testing.drafts.tissue-made-of"));
 });
 
 test("an item carries nothing that gives the answer away", () => {
@@ -44,12 +44,41 @@ test("an item carries nothing that gives the answer away", () => {
   for (const secret of ["testing.cells", "verification", "explanation", "sources", "The cell's DNA", "\"The Golgi apparatus\"", "Similar cells working together", "mitochondrion", "find-nucleus"]) assert.ok(!text.includes(secret), secret);
 });
 
+test("a blind ID follows what the solver is shown, so an edited question gets a new one", () => {
+  const root = fixtureRoot();
+  const id = (name) => blindIdOf(root, `testing.cells.${name}`);
+  const before = Object.fromEntries(["draft-choice", "draft-recall", "draft-order", "draft-label"].map((name) => [name, id(name)]));
+  for (const value of Object.values(before)) assert.match(value, /^q-[0-9a-f]{12}$/);
+  assert.equal(new Set(Object.values(before)).size, 4);
+  // What a solver never sees leaves the ID alone, including the key, which a changed answer may legitimately re-grade.
+  editPack(root, (data) => {
+    for (const item of data.items) { item.explanation = "A new explanation."; item.difficulty = 3; item.sources = []; }
+    const choice = data.items.find((item) => item.id === "testing.cells.draft-choice");
+    choice.answer = (choice.answer + 1) % choice.choices.length;
+  });
+  for (const name of Object.keys(before)) assert.equal(id(name), before[name], name);
+  // What they see changes it.
+  const changes = {
+    "draft-choice": (item) => { item.choices[0] += " (changed)"; },
+    "draft-recall": (item) => { item.prompt += " (changed)"; },
+    "draft-order": (item) => { item.steps[1] += " (changed)"; },
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    editPack(root, (data) => change(data.items.find((item) => item.id === `testing.cells.${name}`)));
+    assert.notEqual(id(name), before[name], name);
+  }
+  // A label item is shown its diagram, so redrawing it or moving a spot counts too.
+  const svg = join(root, "subjects", "testing", "cells", "assets", "cell.svg");
+  writeFileSync(svg, readFileSync(svg, "utf8").replace("</svg>", "<!-- redrawn --></svg>"));
+  assert.notEqual(id("draft-label"), before["draft-label"]);
+});
+
 test("an order item's steps are shuffled the same way every time, and the key solves them", () => {
   const root = fixtureRoot();
   const pack = readPack(root);
   const source = pack.items.find((item) => item.id === "testing.cells.draft-order");
-  const first = exported(root, ["subjects/testing/cells"]).data.items.find((item) => item.id === blindId(source.id));
-  const second = exported(root, ["subjects/testing/cells"]).data.items.find((item) => item.id === blindId(source.id));
+  const first = exported(root, ["subjects/testing/cells"]).data.items.find((item) => item.id === blindIdOf(root, source.id));
+  const second = exported(root, ["subjects/testing/cells"]).data.items.find((item) => item.id === blindIdOf(root, source.id));
   assert.deepEqual(first.steps, second.steps);
   assert.notDeepEqual(first.steps, source.steps);
   assert.deepEqual([...first.steps].sort(), [...source.steps].sort());
@@ -62,8 +91,8 @@ test("a label item's picture is rendered beside the file with lettered spots, an
   const pack = readPack(root);
   const source = pack.items.find((item) => item.id === "testing.cells.draft-label");
   const { out, data } = exported(root, ["subjects/testing/cells"]);
-  const item = data.items.find((entry) => entry.id === blindId(source.id));
-  assert.equal(item.image, join(out, "..", `questions.${blindId(source.id)}.png`));
+  const item = data.items.find((entry) => entry.id === blindIdOf(root, source.id));
+  assert.equal(item.image, join(out, "..", `questions.${blindIdOf(root, source.id)}.png`));
   assert.ok(existsSync(item.image));
   assert.deepEqual(pngSize(readFileSync(item.image)), { width: 1200, height: 900 });
   assert.deepEqual(item.spots.map((spot) => spot.letter), ["A", "B", "C", "D"]);

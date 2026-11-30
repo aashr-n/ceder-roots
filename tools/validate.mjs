@@ -26,6 +26,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readJson } from "./util.mjs";
 
 export const bankRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -49,7 +50,6 @@ export const rightIsShortest = (items) => items.filter((item) => live(item) && i
 /** A subject's name or alias as names are compared: lower-cased, with runs of white space made one space. */
 export const subjectKey = (name) => name.toLowerCase().replace(/\s+/g, " ").trim();
 
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const folders = (path) => existsSync(path) ? readdirSync(path).filter((name) => !name.startsWith(".") && statSync(join(path, name)).isDirectory()).sort() : [];
 
 /**
@@ -87,6 +87,12 @@ export function loadBank(root = bankRoot, only) {
   }
   return { subjects, packs, problems };
 }
+
+/** Whether a folder given to `loadBank` is a subject's or a pack's folder that was loaded, so a typo isn't read as "nothing wrong". */
+export const isLoadedFolder = (bank, folder) => {
+  const wanted = resolve(folder);
+  return bank.subjects.some((subject) => subject.dir === wanted) || bank.packs.some((pack) => pack.dir === wanted);
+};
 
 /**
  * Whether the build ships a pack: one with at least one verified item. A pack without any is left out of what apps
@@ -308,6 +314,7 @@ export function checkBank(bank, { root = bankRoot, allowMissingAssets = false, r
       }
       if (item.verification.status === "verified") {
         if (item.verification.agreed > item.verification.solvers) failItem("says more solvers agreed than answered");
+        else if (item.verification.agreed < item.verification.solvers) failItem(`says only ${item.verification.agreed} of ${item.verification.solvers} solvers agreed, so it can't be verified`);
         verified.set(item.concept, verified.get(item.concept) + 1);
       }
     }
@@ -360,6 +367,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const only = args.find((arg) => !arg.startsWith("--"));
   const all = loadBank(bankRoot);
   const bank = only ? loadBank(bankRoot, only) : all;
+  // A path that names nothing would check nothing and pass, which the author and repair prompts would take for a clean pack.
+  if (only && !bank.problems.length && !isLoadedFolder(bank, only)) {
+    console.log(`error: ${only} is not a subject or pack folder`);
+    process.exit(1);
+  }
   const { errors, warnings } = checkBank(bank, {
     all,
     allowMissingAssets: args.includes("--allow-missing-assets"),

@@ -86,6 +86,17 @@ test("a tag stays only where the diagnoser names the same mistake, and the build
   assert.deepEqual(applyDiagnosis(partial, { [entryId(again, wrong[0])]: "bigger-is-older" }), { items: 0, confirmed: 0, dropped: 0, unanswered: wrong.length > 1 ? 1 : 0 });
 });
 
+test("a diagnoser's answers to an edited wrong choice match nothing", () => {
+  const root = fixtureRoot();
+  const id = withMistakes(root);
+  const pack = readPack(root);
+  const item = pack.items.find((one) => one.id === id);
+  const wrong = item.choices.map((_, index) => index).filter((index) => index !== item.answer);
+  const answers = Object.fromEntries(wrong.map((index) => [entryId(item, index), null]));
+  item.choices[wrong[0]] += " (changed)";
+  assert.deepEqual(applyDiagnosis(pack, answers), { items: 0, confirmed: 0, dropped: 0, unanswered: wrong.length > 1 ? 1 : 0 });
+});
+
 test("the command line exports wrong choices and grades a diagnoser's answers into the pack", () => {
   const root = fixtureRoot();
   const id = withMistakes(root);

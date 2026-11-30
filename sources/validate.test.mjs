@@ -8,18 +8,19 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { checkEntries } from "./validate.mjs";
 import { evidenceOf, normalQuote, ownScripts, pageText } from "./recheck.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 
-/** Runs the validator on these entries; returns its exit code and output. */
+/** Runs the validator on these entries; returns its exit code and output, as the command line would. */
 function validate(...entries) {
   const folder = mkdtempSync(join(tmpdir(), "sources-"));
   try {
     for (const entry of entries) writeFileSync(join(folder, `${entry.id}.json`), JSON.stringify(entry));
-    const run = spawnSync(process.execPath, [join(here, "validate.mjs"), folder], { cwd: root, encoding: "utf8" });
-    return { code: run.status, out: run.stdout + run.stderr };
+    const { errors } = checkEntries(folder);
+    return { code: errors.length ? 1 : 0, out: errors.map((error) => `error: ${error}\n`).join("") };
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -32,6 +33,19 @@ const shown = { ...base, apps: "show", attribution: "Example, CC BY 4.0", checke
 test("the catalogue's own entries pass", () => {
   const run = spawnSync(process.execPath, [join(here, "validate.mjs")], { cwd: root, encoding: "utf8" });
   assert.equal(run.status, 0, run.stdout);
+});
+
+test("the command line prints each error and the count, and exits 1 on any", () => {
+  const folder = mkdtempSync(join(tmpdir(), "sources-"));
+  try {
+    writeFileSync(join(folder, "example.json"), JSON.stringify({ ...shown, checked: null }));
+    const run = spawnSync(process.execPath, [join(here, "validate.mjs"), folder], { cwd: root, encoding: "utf8" });
+    assert.equal(run.status, 1);
+    assert.match(run.stdout, /^error: example\.json: .*isn't checked/m);
+    assert.match(run.stdout, /^1 source: 1 error$/m);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test("a checked, credited CC BY source may be shown", () => {
