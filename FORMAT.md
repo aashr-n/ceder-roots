@@ -5,7 +5,7 @@ Version 1. The bank is a set of plain files: concepts, questions with checked an
 ## Layout
 
 ```
-ceder-root/
+ceder-roots/
   subjects/<subject>/subject.json          one per subject
   subjects/<subject>/<pack>/pack.json      concepts, questions and artifacts on one topic
   subjects/<subject>/<pack>/assets/        the pack's own files: .svg, .usdz, .glb, .png

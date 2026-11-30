@@ -21,7 +21,7 @@ export const meta = {
 // packs"), or call it directly:
 //
 //   Workflow({ scriptPath: "pipeline/grow.workflow.js", args: {
-//     bank: "/absolute/path/to/ceder-root",
+//     bank: "/absolute/path/to/ceder-roots",
 //     date: "2026-11-11",
 //     subjects: [{ subject: "biology", packs: ["membrane-transport", "cellular-respiration"] }],
 //     fidelity: true,

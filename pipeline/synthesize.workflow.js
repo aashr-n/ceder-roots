@@ -4,7 +4,7 @@
 // packs"), or call it directly:
 //
 //   Workflow({ scriptPath: "pipeline/synthesize.workflow.js", args: {
-//     bank: "/absolute/path/to/ceder-root",
+//     bank: "/absolute/path/to/ceder-roots",
 //     date: "2026-11-09",
 //     packs: [{ subject: "physics", pack: "kinematics", brief: "Displacement, velocity, acceleration, …" }],
 //   } })
