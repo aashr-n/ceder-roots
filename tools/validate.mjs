@@ -88,6 +88,12 @@ export function loadBank(root = bankRoot, only) {
   return { subjects, packs, problems };
 }
 
+/** Whether a folder given to `loadBank` is a subject's or a pack's folder that was loaded, so a typo isn't read as "nothing wrong". */
+export const isLoadedFolder = (bank, folder) => {
+  const wanted = resolve(folder);
+  return bank.subjects.some((subject) => subject.dir === wanted) || bank.packs.some((pack) => pack.dir === wanted);
+};
+
 /**
  * Whether the build ships a pack: one with at least one verified item. A pack without any is left out of what apps
  * read, and so are its concepts.
@@ -360,6 +366,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const only = args.find((arg) => !arg.startsWith("--"));
   const all = loadBank(bankRoot);
   const bank = only ? loadBank(bankRoot, only) : all;
+  // A path that names nothing would check nothing and pass, which the author and repair prompts would take for a clean pack.
+  if (only && !bank.problems.length && !isLoadedFolder(bank, only)) {
+    console.log(`error: ${only} is not a subject or pack folder`);
+    process.exit(1);
+  }
   const { errors, warnings } = checkBank(bank, {
     all,
     allowMissingAssets: args.includes("--allow-missing-assets"),

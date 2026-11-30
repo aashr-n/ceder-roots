@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { editPack, fixtureRoot, realRoot } from "./fixtures/fixture.mjs";
-import { checkBank, loadBank } from "./validate.mjs";
+import { checkBank, isLoadedFolder, loadBank } from "./validate.mjs";
 
 const check = (root, options = {}) => checkBank(loadBank(root), { root, ...options });
 const hasError = (result, text) => assert.ok(result.errors.some((error) => error.includes(text)), `no error with “${text}” in:\n${result.errors.join("\n")}`);
@@ -27,6 +28,19 @@ test("loadBank limits itself to one pack's folder", () => {
   const bank = loadBank(root, join(root, "subjects", "testing", "drafts"));
   assert.deepEqual(bank.packs.map((pack) => pack.data.id), ["testing.drafts"]);
   assert.equal(bank.subjects.length, 1);
+});
+
+test("a path that is no subject or pack folder is an error, and a real one is not", () => {
+  const root = fixtureRoot();
+  const only = (folder) => isLoadedFolder(loadBank(root, join(root, folder)), join(root, folder));
+  assert.ok(only("subjects/testing") && only("subjects/testing/cells"));
+  assert.ok(!only("subjects/testin") && !only("subjects/testing/cellz") && !only("subjects") && !only("subjects/testing/cells/assets"));
+  const run = (folder) => spawnSync(process.execPath, [join(realRoot, "tools", "validate.mjs"), folder], { cwd: realRoot, encoding: "utf8" });
+  const typo = run("subjects/biologyy");
+  assert.equal(typo.status, 1);
+  assert.equal(typo.stdout.trim(), "error: subjects/biologyy is not a subject or pack folder");
+  assert.equal(run("subjects/biology/typo-pack").status, 1);
+  assert.equal(run("subjects/biology/dna-replication").status, 0);
 });
 
 test("a pack under any licence but CC0 is an error", () => {
