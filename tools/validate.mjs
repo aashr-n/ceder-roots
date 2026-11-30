@@ -26,6 +26,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readJson } from "./util.mjs";
 
 export const bankRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -49,7 +50,6 @@ export const rightIsShortest = (items) => items.filter((item) => live(item) && i
 /** A subject's name or alias as names are compared: lower-cased, with runs of white space made one space. */
 export const subjectKey = (name) => name.toLowerCase().replace(/\s+/g, " ").trim();
 
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const folders = (path) => existsSync(path) ? readdirSync(path).filter((name) => !name.startsWith(".") && statSync(join(path, name)).isDirectory()).sort() : [];
 
 /**

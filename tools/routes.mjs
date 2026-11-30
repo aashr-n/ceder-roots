@@ -10,11 +10,11 @@
 //
 // `node tools/build.mjs --app` writes routes-index.json into an app's copy too, and --check-app compares it.
 
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadCatalogue, loadLibrary } from "./library.mjs";
+import { byCodePoint, json, readJson, sha256 } from "./util.mjs";
 import { bankRoot, checkBank, loadBank, ships } from "./validate.mjs";
 
 export const FORMAT_VERSION = 1;
@@ -25,11 +25,6 @@ export const ROUTES_FILE = "routes-index.json";
  */
 export const KIND_ORDER = ["textbook", "lessons", "reference", "documentation", "exercises", "texts", "data", "media", "simulation", "video"];
 
-const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const json = (value) => Buffer.from(JSON.stringify(value, null, 2) + "\n");
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
-/** Compares two strings by their code points, so an order never depends on the machine's locale. */
-const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const kindRank = (entry) => {
   const rank = KIND_ORDER.indexOf(entry.kinds?.[0]);
   return rank === -1 ? KIND_ORDER.length : rank;

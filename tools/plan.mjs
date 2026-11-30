@@ -11,9 +11,9 @@ import Ajv2020 from "ajv/dist/2020.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readJson } from "./util.mjs";
 import { bankRoot, loadBank } from "./validate.mjs";
 
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
 /**
  * What's wrong with a plan, given the bank as `loadBank` reads it: `{ errors, warnings }`. `plans` holds other

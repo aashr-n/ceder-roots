@@ -361,6 +361,24 @@ test("the build lists items by concept, with text and credit inline and pictures
   for (const [name, bytes] of result.files) assert.ok(again.files.get(name).equals(bytes), name);
 });
 
+// Czech collation sorts "ch" after "h", so these ids come out in a different order on a machine set to Czech. The build
+// must list them by code point everywhere, so the same source gives the same bytes (FORMAT.md).
+test("the build orders ids by code point, not by the machine's locale", () => {
+  const root = libraryRoot();
+  for (const name of ["chapter", "dna", "history"]) put(root, { id: `courses/${name}`, source: "courses", kind: "link", title: name, url: `https://courses.example.org/${name}`, retrieved: "2026-11-11", concepts: ["testing/cell"] });
+  for (const id of ["chem", "dna", "hist"]) writeFileSync(join(root, "sources", "entries", `${id}.json`), JSON.stringify({ ...ENTRIES.courses, id, name: id }));
+  const czech = ["cells", "dna", "history", "chapter"].map((name) => `courses/${name}`);
+  assert.deepEqual([...czech].sort((a, b) => a.localeCompare(b, "cs")).slice(1), ["courses/dna", "courses/history", "courses/chapter"], "this test needs ids that Czech collation reorders");
+  const library = JSON.parse(buildLibrary({ root }).files.get("library-index.json"));
+  assert.deepEqual(library.items.map((item) => item.id), ["courses/cells", "courses/chapter", "courses/dna", "courses/history", "pictures/cell", "wikipedia/cell"]);
+  const sources = JSON.parse(buildSourcesIndex({ root }).files.get("sources-index.json"));
+  assert.deepEqual(sources.sources.map((source) => source.id), ["chem", "courses", "dna", "hist", "per-file", "pictures", "unchecked", "wikimedia-commons", "wikipedia"]);
+  // And a Czech machine builds the same bytes. Node carries the collation rules, so no locale needs to be installed.
+  const script = `import(${JSON.stringify(join(toolsDir, "library.mjs"))}).then((m) => console.log(m.buildLibrary({ root: ${JSON.stringify(root)} }).revision))`;
+  const czechRun = spawnSync(process.execPath, ["-e", script], { encoding: "utf8", env: { ...process.env, LC_ALL: "cs_CZ.UTF-8", LANG: "cs_CZ.UTF-8", LANGUAGE: "cs_CZ" } });
+  assert.equal(czechRun.stdout.trim(), library.revision, czechRun.stderr);
+});
+
 test("the command line validates, builds into a folder, and builds nothing when there are errors", () => {
   const root = libraryRoot();
   const out = mkdtempSync(join(tmpdir(), "library-out-"));

@@ -11,13 +11,13 @@
 // are. `grade` removes each tag the diagnoser didn't name too, and writes how many diagnosers checked the item into
 // `verification.diagnosed`. The build publishes an item's `mistakes` only when that is at least 1.
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { blindId, packsUnder, permutation } from "./blind.mjs";
+import { readJson } from "./util.mjs";
 import { bankRoot, loadBank } from "./validate.mjs";
 
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 /** The ID a diagnoser sees for one wrong choice of an item. */
 export const entryId = (item, choice) => `${blindId(item.id)}.${choice}`;
 

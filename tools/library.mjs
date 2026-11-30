@@ -25,12 +25,12 @@
 
 import Ajv from "ajv";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { politeFetch, slug as slugOf } from "./ref.mjs";
 import { renderSvg } from "./render.mjs";
+import { byCodePoint, json, readJson, sha256 } from "./util.mjs";
 import { bankRoot, loadBank, ships } from "./validate.mjs";
 
 export const FORMAT_VERSION = 1;
@@ -53,9 +53,6 @@ const GAP_MS = 2000;
 /** Sources whose pages have revisions, so an item from them pins one. */
 const WIKI_HOST = /(^|\.)(wikipedia|wikibooks|wiktionary|wikimedia|wikidata|wikiversity|wikisource)\.org$/;
 
-const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const json = (value) => Buffer.from(JSON.stringify(value, null, 2) + "\n");
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const hostOf = (url) => { try { return new URL(url).host; } catch { return null; } };
 
 /** Whether a piece under this licence may be stored and shown: CC0, public domain, CC BY or CC BY-SA, any version or port. */
@@ -488,7 +485,7 @@ export function buildLibrary({ root = bankRoot } = {}) {
   const assets = new Map();
   const built = [];
   const byConcept = new Map();
-  for (const item of [...items].sort((a, b) => a.id.localeCompare(b.id))) {
+  for (const item of [...items].sort((a, b) => byCodePoint(a.id, b.id))) {
     const apps = appAccess(item, catalogue);
     if (!apps) {
       errors.push(`${item.id}: the catalogue doesn't let an app use this piece, so it can't be built`);
@@ -533,7 +530,7 @@ export function buildSourcesIndex({ root = bankRoot } = {}) {
   const subjects = new Set(existsSync(join(root, "subjects")) ? readdirSync(join(root, "subjects"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name) : []);
   const result = { files: new Map(), sources: 0, errors: [], revision: null };
   const sources = [];
-  for (const entry of [...catalogue.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+  for (const entry of [...catalogue.values()].sort((a, b) => byCodePoint(a.id, b.id))) {
     if (!["show", "link"].includes(entry.apps)) continue;
     for (const subject of entry.subjects ?? []) if (!subjects.has(subject)) result.errors.push(`${entry.id}: subjects names “${subject}”, which isn't a subject in the bank`);
     const built = pick(entry, ["id", "name", "url", "license", "licenseUrl", "attribution", "apps"]);
