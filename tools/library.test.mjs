@@ -13,6 +13,10 @@ import {
 import { buildAppCopy } from "./build.mjs";
 import { fixtureRoot, realRoot, toolsDir } from "./fixtures/fixture.mjs";
 
+// The repository's own app copy, built once for the tests that only read it (about two seconds each time).
+let ownCopy;
+const realAppCopy = () => (ownCopy ??= buildAppCopy({ root: realRoot }));
+
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const run = (args) => spawnSync(process.execPath, [join(toolsDir, "library.mjs"), ...args], { encoding: "utf8", env: { ...process.env, HTTPS_PROXY: "", https_proxy: "" } });
 
@@ -471,7 +475,7 @@ test("a piece may name only a concept the build ships, never one in a pack with 
 });
 
 test("every concept the repository's built library names is in its built bank", () => {
-  const copy = buildAppCopy({ root: realRoot });
+  const copy = realAppCopy();
   assert.deepEqual(copy.errors, []);
   const built = new Set();
   for (const [name, bytes] of copy.files) {
@@ -542,7 +546,7 @@ test("an app's copy holds the bank, the library and the sources index, and --che
 });
 
 test("the repository's own app copy never holds a piece or source the catalogue forbids", () => {
-  const copy = buildAppCopy({ root: realRoot });
+  const copy = realAppCopy();
   assert.deepEqual(copy.errors, []);
   const catalogue = loadCatalogue(realRoot);
   const library = JSON.parse(copy.files.get("library-index.json"));
