@@ -9,9 +9,10 @@
 //   --root <dir>     the bank's folder (this tool's parent folder when not given)
 //
 // Each item keeps its prompt and loses its answer, explanation, verification, sources, concept and element. Its ID is
-// replaced by a blind ID made from a hash of the real one, because authors name items after what they check
-// ("find-helicase"), which can give a label item's answer away. An order item's steps and a label item's lettered spots
-// are shuffled by a hash of the item's ID too, so tools/grade.mjs finds the item and redoes the same shuffles without a
+// replaced by a blind ID, because authors name items after what they check ("find-helicase"), which can give a label
+// item's answer away. The blind ID is a hash of the real ID and of what the solver is shown, so answers given to an
+// item that was edited since match nothing. An order item's steps and a label item's lettered spots are shuffled by a
+// hash of the item's ID, so tools/grade.mjs finds the item and redoes the same shuffles without a
 // key file anywhere a solver could read it.
 
 import { createHash } from "node:crypto";
@@ -49,8 +50,35 @@ export const stepOrder = (item) => permutation(item.id, item.steps.length, "step
 /** The order a label item's hotspots are lettered in: letter k is hotspot `spotOrder(...)[k]`. */
 export const spotOrder = (item, diagram) => permutation(item.id, (diagram.hotspots ?? []).length, "spots");
 
-/** The ID an item goes by in a blind file: "q-" and 12 hex digits of a hash of its real ID. */
-export const blindId = (id) => `q-${createHash("sha256").update(`blind:${id}`).digest("hex").slice(0, 12)}`;
+/**
+ * The ID a thing goes by when a solver or a diagnoser sees it: "q-" and 12 hex digits of a hash of its real ID and of
+ * `seen`, everything the solver is shown of it. Editing what they saw changes the ID, so answers given to the old
+ * wording match nothing instead of being graded against the new text.
+ */
+export const blindTag = (id, seen) => `q-${createHash("sha256").update(`blind:${id}:${JSON.stringify(seen)}`).digest("hex").slice(0, 12)}`;
+
+/** The picture a label item's diagram is drawn from, as text. */
+const svgOf = (item, pack) => readFileSync(join(pack.dir, pack.data.artifacts.find((artifact) => artifact.id === item.artifact).file), "utf8");
+
+/** The spots of a label item's diagram, lettered in their shuffled order. */
+const spotsOf = (item, pack) => {
+  const diagram = pack.data.artifacts.find((artifact) => artifact.id === item.artifact);
+  const hotspots = diagram.hotspots ?? [];
+  return spotOrder(item, diagram).map((index, place) => ({ letter: letter(place), x: hotspots[index].x, y: hotspots[index].y, r: hotspots[index].r }));
+};
+
+/**
+ * The ID an item goes by in a blind file: its real ID and what the export shows of it (its subject's name, kind, prompt,
+ * and its choices, shuffled steps, or lettered spots with the diagram's SVG), hashed. `pack` is `{ data, dir }`, as
+ * `loadBank` gives it.
+ */
+export function blindId(item, pack, subjectName) {
+  const seen = { subject: subjectName, kind: item.kind, prompt: item.prompt };
+  if (item.kind === "choice") seen.choices = item.choices;
+  if (item.kind === "order") seen.steps = stepOrder(item).map((index) => item.steps[index]);
+  if (item.kind === "label") Object.assign(seen, { spots: spotsOf(item, pack), svg: createHash("sha256").update(svgOf(item, pack)).digest("hex") });
+  return blindTag(item.id, seen);
+}
 
 export const letter = (index) => LETTERS[index] ?? `Z${index}`;
 
@@ -93,18 +121,16 @@ export function letteredSvg(svg, spots) {
   return `${svg.slice(0, end)}<g>${marks}</g>${svg.slice(end)}`;
 }
 
-/** One item as a solver sees it. `imageFor(item)` gives the path a label item's picture is written to. */
+/** One item as a solver sees it. `imageFor(blindId)` gives the path a label item's picture is written to. */
 export function blindItem(item, pack, subjectName, imageFor) {
-  const blind = { id: blindId(item.id), kind: item.kind, subject: subjectName, prompt: item.prompt };
+  const id = blindId(item, pack, subjectName);
+  const blind = { id, kind: item.kind, subject: subjectName, prompt: item.prompt };
   if (item.kind === "choice") blind.choices = [...item.choices];
   if (item.kind === "order") blind.steps = stepOrder(item).map((index) => item.steps[index]);
   if (item.kind === "label") {
-    const diagram = pack.data.artifacts.find((artifact) => artifact.id === item.artifact);
-    const hotspots = diagram.hotspots ?? [];
-    const spots = spotOrder(item, diagram).map((index, place) => ({ letter: letter(place), x: hotspots[index].x, y: hotspots[index].y, r: hotspots[index].r }));
-    const image = imageFor(item);
-    const svg = readFileSync(join(pack.dir, diagram.file), "utf8");
-    writeFileSync(image, renderSvg(letteredSvg(svg, spots)).png);
+    const spots = spotsOf(item, pack);
+    const image = imageFor(id);
+    writeFileSync(image, renderSvg(letteredSvg(svgOf(item, pack), spots)).png);
     blind.image = image;
     blind.spots = spots.map(({ letter: name, x, y }) => ({ letter: name, x, y }));
   }
@@ -135,7 +161,7 @@ export function exportBlind(paths, out, { root = bankRoot, all = false } = {}) {
   const target = resolve(out);
   mkdirSync(dirname(target), { recursive: true });
   const stem = basename(target).replace(/\.json$/, "");
-  const imageFor = (item) => join(dirname(target), `${stem}.${blindId(item.id)}.png`);
+  const imageFor = (id) => join(dirname(target), `${stem}.${id}.png`);
   const items = [];
   const counts = [];
   for (const pack of packs) {

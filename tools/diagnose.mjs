@@ -14,12 +14,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { blindId, packsUnder, permutation } from "./blind.mjs";
+import { blindTag, packsUnder, permutation } from "./blind.mjs";
 import { readJson } from "./util.mjs";
 import { bankRoot, loadBank } from "./validate.mjs";
 
-/** The ID a diagnoser sees for one wrong choice of an item. */
-export const entryId = (item, choice) => `${blindId(item.id)}.${choice}`;
+/** The ID a diagnoser sees for one wrong choice of an item, made from the three texts it is shown, so an edited choice has a new one. */
+export const entryId = (item, choice) => `${blindTag(item.id, [item.prompt, item.choices[item.answer], item.choices[choice]])}.${choice}`;
 
 /** A pack's misconceptions, each with the name of its concept, in an order that says nothing about which is used. */
 export function packMisconceptions(pack) {

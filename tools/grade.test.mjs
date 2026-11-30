@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { blindId, blindKey } from "./blind.mjs";
-import { cellsFile, editPack, fixtureRoot, readPack, toolsDir } from "./fixtures/fixture.mjs";
+import { blindKey } from "./blind.mjs";
+import { blindIdOf, cellsFile, editPack, fixtureRoot, readPack, toolsDir } from "./fixtures/fixture.mjs";
 import { grade, readAnswers, reviewFile } from "./grade.mjs";
 
 const DATE = "2026-11-09";
@@ -62,7 +62,7 @@ test("an item any solver disagreed with stays draft, with a note saying what eac
 
 test("answers keyed by the blind file's IDs are graded the same", () => {
   const root = fixtureRoot();
-  const blind = Object.fromEntries(Object.entries(rightAnswers(root)).map(([id, answer]) => [blindId(id), answer]));
+  const blind = Object.fromEntries(Object.entries(rightAnswers(root)).map(([id, answer]) => [blindIdOf(root, id), answer]));
   const result = grade(readAnswers(answerFiles({ a: blind, b: blind })), { root, date: DATE });
   assert.deepEqual(result.unknown, []);
   assert.equal(verificationOf(root, "testing.cells.draft-label").status, "verified");
@@ -158,6 +158,26 @@ test("grading a verified item again keeps how often its mistakes were checked, a
   editPack(root, (data) => { data.items.find((item) => item.id === id).verification.diagnosed = 2; });
   grade(readAnswers(answerFiles({ a: right, b: right })), { root, date: "2026-11-22" });
   assert.deepEqual(verificationOf(root, id), { status: "verified", method: "blind-solve", solvers: 2, agreed: 2, at: "2026-11-22" });
+});
+
+test("answers given to a question's old wording match nothing once it is edited", () => {
+  const root = fixtureRoot();
+  const right = rightAnswers(root);
+  const blind = Object.fromEntries(Object.entries(right).map(([id, answer]) => [blindIdOf(root, id), answer]));
+  const files = answerFiles({ a: blind, b: blind });
+  const id = "testing.cells.draft-choice";
+  const old = blindIdOf(root, id);
+  // A repairer rewrites a choice (the item stays a draft) and the old answers are graded again.
+  editPack(root, (data) => { data.items.find((item) => item.id === id).choices[0] = "Something the solvers were never shown"; });
+  const result = grade(readAnswers(files), { root, date: DATE });
+  assert.deepEqual(result.unknown, [old]);
+  assert.deepEqual(verificationOf(root, id), { status: "draft" });
+  // The items nobody edited are graded as before.
+  assert.equal(verificationOf(root, "testing.cells.draft-order").status, "verified");
+  // Exporting again gives the new wording a new ID, which solvers can answer.
+  const again = Object.fromEntries(Object.entries(right).map(([key, answer]) => [blindIdOf(root, key), answer]));
+  grade(readAnswers(answerFiles({ a: again, b: again })), { root, date: DATE });
+  assert.equal(verificationOf(root, id).status, "verified");
 });
 
 test("a pack nobody answered isn't touched, and unknown items are named", () => {
