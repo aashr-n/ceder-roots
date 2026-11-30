@@ -162,6 +162,14 @@ test("a verified item claiming more agreements than solvers is an error", () => 
   hasError(check(root), "says more solvers agreed than answered");
 });
 
+test("a verified item that not every solver agreed with is an error, and a draft with a split verdict isn't", () => {
+  const root = fixtureRoot();
+  editPack(root, (data) => { data.items[0].verification.solvers = 3; data.items[0].verification.agreed = 1; });
+  hasError(check(root), "says only 1 of 3 solvers agreed, so it can't be verified");
+  editPack(root, (data) => { Object.assign(data.items[0].verification, { status: "draft", solvers: 3, agreed: 1 }); });
+  assert.deepEqual(check(root).errors.filter((error) => error.includes("solvers agreed")), []);
+});
+
 /** Writes a subject.json into the fixture bank: `testing`'s own with `change`, or a new subject's. */
 function writeSubject(root, data) {
   mkdirSync(join(root, "subjects", data.id), { recursive: true });

@@ -314,6 +314,7 @@ export function checkBank(bank, { root = bankRoot, allowMissingAssets = false, r
       }
       if (item.verification.status === "verified") {
         if (item.verification.agreed > item.verification.solvers) failItem("says more solvers agreed than answered");
+        else if (item.verification.agreed < item.verification.solvers) failItem(`says only ${item.verification.agreed} of ${item.verification.solvers} solvers agreed, so it can't be verified`);
         verified.set(item.concept, verified.get(item.concept) + 1);
       }
     }
